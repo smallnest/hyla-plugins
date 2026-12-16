@@ -1,0 +1,156 @@
+api_version = 1
+id = "hyla.music"
+name = "Music"
+version = "1.0.3"
+description = "Native music player pane with synced LRC lyrics, downloaded from LRCLIB, albums, playlists, local library scanning, and a persistent sidebar mini-player."
+author = "Hyla"
+homepage = "https://github.com/smallnest/hyla-plugins/tree/master/plugins/music"
+
+[engines]
+hyla = ">=3.35.0"
+
+[permissions]
+scopes = ["ui.webview", "ui.slot", "session.read", "network"]
+
+[app]
+command = ["./bin/hyla-music"]
+transport = "stdio"
+auto_start = true
+
+[[actions]]
+id = "open"
+title = "Open Music Pane"
+menu = "Pane"
+shortcut = "CmdOrCtrl+Alt+U"
+palette = true
+remote = true
+target = "app"
+view = "music"
+
+[[actions]]
+id = "toggle_play"
+title = "Music: Play / Pause"
+palette = true
+remote = true
+target = "app"
+
+[[actions]]
+id = "next"
+title = "Music: Next Track"
+palette = true
+remote = true
+target = "app"
+
+[[actions]]
+id = "prev"
+title = "Music: Previous Track"
+palette = true
+remote = true
+target = "app"
+
+[[ui.slots]]
+id = "music"
+mount = "pane"
+title = "Music"
+mode = "webview"
+host = "app"
+web_root = "web"
+entry = "index.html"
+order = 45
+
+[[ui.slots]]
+id = "miniplayer"
+mount = "sidebar.footer"
+title = "Now Playing"
+mode = "declarative"
+host = "app"
+order = 10
+
+[[settings]]
+key = "music_folders"
+title = "Music Folders"
+description = "Comma- or newline-separated local folder paths to scan for music"
+type = "string"
+default = ""
+placeholder = "~/Music"
+
+[[settings]]
+key = "auto_pause_on_agent"
+title = "Auto-pause when agent finishes"
+description = "Pause music playback when a coding agent in Hyla finishes working"
+type = "boolean"
+default = false
+
+[[settings]]
+key = "auto_fetch_lyrics"
+title = "Auto-download missing lyrics"
+description = "Automatically search and download synced LRC lyrics when playing songs without lyrics"
+type = "boolean"
+default = true
+
+[[settings]]
+key = "default_volume"
+title = "Default Volume (%)"
+description = "Initial playback volume percentage (0–100)"
+type = "integer"
+default = 80
+
+[i18n.zh-Hans]
+name = "音乐"
+description = "原生音乐播放器窗格：支持同步歌词字幕、专辑墙、播放列表、本地曲库扫描，并在侧边栏底部提供常驻迷你控制条。"
+
+[i18n.zh-Hans.actions]
+open = "打开音乐窗格"
+toggle_play = "音乐：播放 / 暂停"
+next = "音乐：下一首"
+prev = "音乐：上一首"
+
+[i18n.zh-Hans.slots]
+music = "音乐"
+miniplayer = "正在播放"
+
+[i18n.zh-Hans.settings.music_folders]
+title = "音乐文件夹"
+description = "用于扫描本地音乐的文件夹路径（支持逗号或换行分隔）"
+
+[i18n.zh-Hans.settings.auto_pause_on_agent]
+title = "Agent 完成后自动暂停"
+description = "当 Hyla 中的编程 Agent 完成工作时自动暂停音乐播放"
+
+[i18n.zh-Hans.settings.auto_fetch_lyrics]
+title = "自动下载缺失歌词"
+description = "播放暂无歌词的歌曲时自动搜索并下载同步 LRC 歌词"
+
+[i18n.zh-Hans.settings.default_volume]
+title = "默认音量（%）"
+description = "初始化播放音量百分比（0–100）"
+
+[i18n.ja]
+name = "ミュージック"
+description = "同期歌詞・アルバム・プレイリスト・ローカル曲スキャンに対応した音楽プレーヤーペイン。ペインを閉じてもサイドバー下部のミニプレーヤーで再生・操作できます。"
+
+[i18n.ja.actions]
+open = "ミュージックペインを開く"
+toggle_play = "音楽：再生 / 一時停止"
+next = "音楽：次の曲"
+prev = "音楽：前の曲"
+
+[i18n.ja.slots]
+music = "ミュージック"
+miniplayer = "再生中"
+
+[i18n.ja.settings.music_folders]
+title = "音楽フォルダ"
+description = "ローカル音楽をスキャンするフォルダパス（カンマまたは改行区切り）"
+
+[i18n.ja.settings.auto_pause_on_agent]
+title = "エージェント完了時に自動一時停止"
+description = "Hyla のコーディングエージェント完了時に音楽の再生を自動で一時停止します"
+
+[i18n.ja.settings.auto_fetch_lyrics]
+title = "不足している歌詞を自動ダウンロード"
+description = "歌詞のない曲を再生するときに同期 LRC 歌詞を自動検索してダウンロードします"
+
+[i18n.ja.settings.default_volume]
+title = "デフォルト音量（%）"
+description = "初期再生音量（0〜100%）"

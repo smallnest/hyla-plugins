@@ -7,6 +7,12 @@
 *.dll
 *.so
 *.dylib
+build/
+plugins/*/bin/
+plugins/music/music
+*.hylapkg
+*.hylapkg.sha256
+.DS_Store
 
 # Test binary, built with `go test -c`
 *.test

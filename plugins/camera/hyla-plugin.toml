@@ -1,0 +1,53 @@
+api_version = 1
+id = "hyla.camera"
+name = "Camera"
+version = "1.0.2"
+description = "Camera pane with a live preview, microphone, and a recording saved to Downloads. Made for tutorials."
+author = "Hyla"
+homepage = "https://github.com/smallnest/hyla-plugins/tree/master/plugins/camera"
+
+[engines]
+hyla = ">=3.33.0"
+
+[permissions]
+scopes = ["ui.webview", "ui.slot", "media.capture"]
+
+[[actions]]
+id = "open"
+title = "Open Camera Pane"
+menu = "Pane"
+shortcut = "CmdOrCtrl+Alt+C"
+palette = true
+remote = true
+target = "open_pane"
+view = "camera"
+
+[[ui.slots]]
+id = "camera"
+mount = "pane"
+title = "Camera"
+mode = "webview"
+host = "app"
+web_root = "web"
+entry = "index.html"
+order = 50
+
+[i18n.zh-Hans]
+name = "摄像头"
+description = "摄像头窗格：实时预览、麦克风，并把录像保存到“下载”。适合录教程。"
+
+[i18n.zh-Hans.actions]
+open = "打开摄像头窗格"
+
+[i18n.zh-Hans.slots]
+camera = "摄像头"
+
+[i18n.ja]
+name = "カメラ"
+description = "ライブプレビュー、マイク、ダウンロードへの録画保存を備えたカメラペイン。チュートリアル向け。"
+
+[i18n.ja.actions]
+open = "カメラペインを開く"
+
+[i18n.ja.slots]
+camera = "カメラ"

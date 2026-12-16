@@ -1,0 +1,191 @@
+html, body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--hyla-bg);
+  color: var(--hyla-text);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--hyla-sidebar);
+  overflow: hidden;
+}
+
+video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--hyla-sidebar);
+}
+
+video.contain {
+  object-fit: contain;
+}
+
+video.mirror {
+  transform: scaleX(-1);
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  background: var(--hyla-sidebar);
+  color: var(--hyla-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.empty:hover {
+  color: var(--hyla-text);
+}
+
+.empty[hidden] {
+  display: none;
+}
+
+.rec-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 18, 24, 0.78);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.rec-badge[hidden] {
+  display: none;
+}
+
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hyla-danger);
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+.rec-badge.paused .rec-dot {
+  background: var(--hyla-attention);
+  animation: none;
+}
+
+@keyframes rec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.status {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--hyla-popover);
+  color: var(--hyla-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.status:empty {
+  display: none;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-top: 1px solid var(--hyla-divider);
+  background: var(--hyla-card);
+}
+
+button, select {
+  appearance: none;
+  border: 1px solid var(--hyla-divider);
+  border-radius: 8px;
+  background: var(--hyla-control);
+  color: var(--hyla-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  padding: 8px 12px;
+}
+
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button:disabled, select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--hyla-accent);
+  color: var(--hyla-accent);
+}
+
+#record.live {
+  background: var(--hyla-danger);
+  border-color: var(--hyla-danger);
+  color: #fff;
+}
+
+select {
+  min-width: 8rem;
+  flex: 1;
+}
+
+.meter {
+  width: 26px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hyla-divider);
+  overflow: hidden;
+  display: inline-block;
+}
+
+#meterFill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--hyla-done);
+  transition: width 60ms linear;
+}
+
+.timer {
+  font-family: var(--hyla-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--hyla-danger);
+}

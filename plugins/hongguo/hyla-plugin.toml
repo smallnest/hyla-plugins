@@ -1,0 +1,81 @@
+api_version = 1
+id = "hyla.hongguo"
+name = "Hongguo Drama"
+version = "1.0.0"
+description = "Short drama pane with catalog discovery, search, watch history, local ffmpeg decryption, Picture-in-Picture, and coding-agent auto-pause."
+author = "Hyla"
+homepage = "https://github.com/smallnest/hyla-plugins/tree/master/plugins/hongguo"
+
+[engines]
+hyla = ">=3.20.0"
+
+[permissions]
+scopes = ["ui.webview", "ui.slot", "session.read", "network"]
+
+[app]
+command = ["./bin/hyla-hongguo"]
+transport = "stdio"
+auto_start = true
+
+[[actions]]
+id = "open"
+title = "Open Hongguo Drama Pane"
+menu = "Pane"
+shortcut = "CmdOrCtrl+Alt+V"
+palette = true
+remote = true
+target = "app"
+view = "hongguo"
+
+[[ui.slots]]
+id = "hongguo"
+mount = "pane"
+title = "Hongguo Drama"
+mode = "webview"
+host = "app"
+web_root = "web"
+entry = "index.html"
+order = 35
+
+[[settings]]
+key = "auto_pause_on_agent"
+title = "Auto-pause when agent finishes"
+description = "Pause drama playback automatically when a coding agent in Hyla finishes its turn"
+type = "boolean"
+default = true
+
+[[settings]]
+key = "preferred_definition"
+title = "Preferred Quality"
+description = "Default video resolution when resolving episodes"
+type = "select"
+default = "auto"
+options = ["auto", "1080p", "720p", "540p", "360p"]
+
+[[settings]]
+key = "default_rate"
+title = "Default Playback Speed"
+description = "Initial playback speed multiplier for newly opened episodes"
+type = "select"
+default = "1"
+options = ["0.5", "0.75", "1", "1.25", "1.5", "2"]
+
+[i18n.zh-Hans]
+name = "红果短剧"
+description = "红果短剧窗格：支持频道浏览、搜索、追剧历史、本地 ffmpeg 解密播放、画中画与编码 Agent 完成时自动暂停。"
+
+[i18n.zh-Hans.actions]
+open = "打开红果短剧窗格"
+
+[i18n.zh-Hans.slots]
+hongguo = "红果短剧"
+
+[i18n.ja]
+name = "紅果ショートドラマ"
+description = "チャンネル閲覧、検索、視聴履歴、ローカル ffmpeg 復号再生、ピクチャーインピクチャー、エージェント完了時の自動一時停止に対応したショートドラマペイン。"
+
+[i18n.ja.actions]
+open = "紅果ショートドラマペインを開く"
+
+[i18n.ja.slots]
+hongguo = "紅果ショートドラマ"

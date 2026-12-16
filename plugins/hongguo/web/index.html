@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hongguo Drama</title>
+  <link rel="stylesheet" href="/_hyla/theme.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app" id="app-root">
+    <!-- Browse View -->
+    <div class="view" id="browse-view">
+      <header class="topbar">
+        <div class="topbar-row">
+          <div class="brand-pill">
+            <span class="brand-dot"></span>
+            <span id="brand-title">红果短剧</span>
+          </div>
+          <form class="search-wrap" id="search-form">
+            <input class="search-input" id="search-input" type="search" autocomplete="off" />
+            <button class="icon-clear" id="search-clear" type="button" hidden>×</button>
+          </form>
+          <button class="glass-btn" id="history-btn" type="button"></button>
+          <button class="glass-btn" id="refresh-btn" type="button"></button>
+        </div>
+        <div class="channel-bar" id="channel-bar"></div>
+      </header>
+
+      <main class="browse-scroll" id="browse-main"></main>
+
+      <footer class="browse-footer" id="browse-footer"></footer>
+    </div>
+
+    <!-- Player View -->
+    <div class="view" id="player-view" hidden>
+      <header class="player-bar">
+        <button class="glass-btn" id="back-btn" type="button"></button>
+        <div class="player-meta">
+          <div class="player-title" id="player-title"></div>
+          <div class="player-sub" id="player-sub"></div>
+        </div>
+        <button class="glass-btn" id="eps-toggle-btn" type="button"></button>
+        <button class="glass-btn autopause-btn" id="autopause-btn" type="button">
+          <span class="ap-dot" id="ap-dot"></span>
+          <span id="ap-label"></span>
+        </button>
+        <button class="glass-btn" id="pip-btn" type="button"></button>
+      </header>
+
+      <div class="video-stage" id="video-stage">
+        <video id="video-el" playsinline preload="auto"></video>
+        <div class="stage-overlay" id="stage-overlay" hidden>
+          <div class="stage-pill" id="stage-pill">
+            <span class="spinner" id="stage-spinner"></span>
+            <span id="stage-text"></span>
+          </div>
+        </div>
+        <button class="autopause-banner" id="autopause-banner" type="button" hidden></button>
+        <div class="error-overlay" id="player-error" hidden>
+          <div class="error-card">
+            <div class="error-msg" id="player-error-msg"></div>
+            <div class="error-actions">
+              <button class="glass-btn primary" id="player-retry-btn" type="button"></button>
+              <button class="glass-btn" id="player-reset-btn" type="button" hidden></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="seek-row">
+          <span class="time-label" id="time-cur">00:00</span>
+          <input class="seek-slider" id="seek-slider" type="range" min="0" max="100" step="0.1" value="0" />
+          <span class="time-label time-end" id="time-dur">00:00</span>
+        </div>
+        <div class="transport-row">
+          <div class="transport-left">
+            <button class="icon-btn" id="prev-ep-btn" type="button"></button>
+            <button class="play-btn" id="play-pause-btn" type="button"></button>
+            <button class="icon-btn" id="next-ep-btn" type="button"></button>
+          </div>
+          <div class="transport-right">
+            <select class="select-pill" id="def-select" hidden></select>
+            <select class="select-pill" id="rate-select"></select>
+            <button class="icon-btn" id="mute-btn" type="button"></button>
+            <input class="vol-slider" id="vol-slider" type="range" min="0" max="1" step="0.02" value="1" />
+          </div>
+        </div>
+      </div>
+
+      <section class="episode-drawer" id="episode-drawer" hidden>
+        <div class="episode-chunks" id="episode-chunks"></div>
+        <div class="episode-grid" id="episode-grid"></div>
+      </section>
+    </div>
+  </div>
+  <script src="/_hyla/bridge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

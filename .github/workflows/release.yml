@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Verify, and Publish Plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test plugin builder
+        run: go vet ./scripts/build-plugins && go test -race ./scripts/build-plugins
+      - name: Verify plugin_market.json
+        run: go run ./scripts/build-plugins -verify-market plugin_market.json
+      - name: Test plugins
+        run: |
+          set -eu
+          for mod in plugins/*/go.mod; do
+            [ -f "$mod" ] || continue
+            dir="$(dirname "$mod")"
+            echo "Testing $dir"
+            (cd "$dir" && go vet ./... && go test -race ./...)
+          done
+      - name: Build and pack plugins
+        run: sh scripts/build-plugins.sh
+      - name: Verify checksums
+        run: (cd build/plugins && sha256sum -c *.sha256)
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ github.event.inputs.tag }}"
+            draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+            if [ "$draft" = "false" ]; then
+              echo "::error::$tag is already published"
+              exit 1
+            fi
+            if [ "$draft" = "true" ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+              git push origin ":refs/tags/$tag"
+            fi
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "$tag" --generate-notes
+          fi
+      - name: Upload plugin packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            build/plugins/*.hylapkg build/plugins/*.hylapkg.sha256
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          names="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          want="$(go run ./scripts/build-plugins -list-assets)"
+          test -n "$want"
+          for w in $want; do
+            echo "$names" | grep -qxF "$w" || { echo "::error::$RELEASE_TAG missing asset $w"; exit 1; }
+          done
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false

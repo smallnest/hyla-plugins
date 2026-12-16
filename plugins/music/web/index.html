@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Music</title>
+  <link rel="stylesheet" href="/_hyla/theme.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">♪</span>
+        <span id="brandTitle" class="brand-title">Music</span>
+      </div>
+      <nav id="navTabs" class="tabs" role="tablist"></nav>
+      <div class="topbar-actions">
+        <div class="search-wrap">
+          <input id="searchInput" type="search" class="search-input" placeholder="Search tracks, artists, albums..." />
+        </div>
+        <button id="rescanBtn" type="button" class="btn ghost small"></button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="banner" hidden role="status"></div>
+
+    <main id="mainView" class="main"></main>
+
+    <footer class="player-bar">
+      <div class="pb-left">
+        <button id="pbCoverBtn" type="button" class="pb-cover-btn" title="">
+          <div id="pbCover" class="cover-thumb"></div>
+        </button>
+        <div class="pb-meta">
+          <div id="pbTitle" class="pb-title">Not Playing</div>
+          <div id="pbSub" class="pb-sub">Add a music folder or URL to begin</div>
+        </div>
+        <button id="pbFavBtn" type="button" class="icon-btn" title="" aria-pressed="false">♡</button>
+      </div>
+
+      <div class="pb-center">
+        <div class="pb-controls">
+          <button id="pbShuffleBtn" type="button" class="icon-btn" title="" aria-pressed="false">⇄</button>
+          <button id="pbPrevBtn" type="button" class="icon-btn" title="">⏮</button>
+          <button id="pbPlayBtn" type="button" class="play-btn" title="">▶</button>
+          <button id="pbNextBtn" type="button" class="icon-btn" title="">⏭</button>
+          <button id="pbRepeatBtn" type="button" class="icon-btn" title="">↻</button>
+        </div>
+        <div class="pb-progress">
+          <span id="pbTimeCur" class="mono-time">00:00</span>
+          <input id="pbSeek" type="range" class="range-seek" min="0" max="1000" value="0" />
+          <span id="pbTimeDur" class="mono-time">00:00</span>
+        </div>
+      </div>
+
+      <div class="pb-right">
+        <button id="pbMuteBtn" type="button" class="icon-btn" title="">🔊</button>
+        <input id="pbVolume" type="range" class="range-vol" min="0" max="100" value="80" />
+        <button id="pbQueueBtn" type="button" class="btn ghost small"></button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <div id="modalDialog" class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="modalTitle" class="modal-title"></h3>
+        <button id="modalCloseBtn" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/_hyla/bridge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

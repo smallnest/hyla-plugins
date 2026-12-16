@@ -1,0 +1,70 @@
+api_version = 1
+id = "hyla.magpie"
+name = "Magpie"
+version = "1.0.0"
+description = "Displays Magpie coding agent gateway usage, cost, tokens, and plan limits."
+author = "Hyla"
+homepage = "https://github.com/smallnest/hyla-plugins/tree/master/plugins/magpie"
+
+[engines]
+hyla = ">=3.37.0"
+
+[permissions]
+scopes = ["ui.slot", "session.read", "network"]
+
+[daemon]
+command = ["./bin/hyla-magpie"]
+transport = "stdio"
+auto_start = false
+keep_alive = false
+
+[[actions]]
+id = "refresh"
+title = "Refresh Magpie Usage"
+palette = true
+remote = true
+target = "daemon"
+
+[[ui.slots]]
+id = "magpie"
+mount = "info.card"
+title = "Magpie"
+icon = "icon.svg"
+mode = "declarative"
+host = "daemon"
+order = 10
+
+[[settings]]
+key = "url"
+title = "Gateway URL"
+description = "Custom Magpie base URL (defaults to MAGPIE_URL or http://127.0.0.1:3425)."
+type = "string"
+placeholder = "http://127.0.0.1:3425"
+
+[i18n.zh-Hans]
+name = "Magpie"
+description = "显示 Magpie 编码 agent 网关的用量、费用、Token 和套餐限额。"
+
+[i18n.zh-Hans.actions]
+refresh = "刷新 Magpie 用量"
+
+[i18n.zh-Hans.slots]
+magpie = "Magpie"
+
+[i18n.zh-Hans.settings.url]
+title = "网关地址"
+description = "自定义 Magpie 基础地址（默认为 MAGPIE_URL 或 http://127.0.0.1:3425）。"
+
+[i18n.ja]
+name = "Magpie"
+description = "Magpie コーディングエージェントのゲートウェイ使用量、コスト、トークン、プラン上限を表示します。"
+
+[i18n.ja.actions]
+refresh = "Magpie の使用量を更新"
+
+[i18n.ja.slots]
+magpie = "Magpie"
+
+[i18n.ja.settings.url]
+title = "ゲートウェイ URL"
+description = "Magpie のベース URL を指定します（既定は MAGPIE_URL または http://127.0.0.1:3425）。"

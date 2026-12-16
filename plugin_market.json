@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "hyla.timeline",
+      "name": "Timeline",
+      "author": "Hyla",
+      "description": "Interactive WebView timeline pane showing coding agent turns, tool spans, reasoning, and subagents.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/timeline",
+      "version": "1.0.0",
+      "min_hyla_version": "3.18.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "timeline.read"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "时间线",
+          "description": "交互式 WebView 时间线窗格，展示编程 Agent 的对话轮次、工具耗时、思考与子代理。"
+        },
+        "ja": {
+          "name": "タイムライン",
+          "description": "コーディングエージェントのターン、ツール実行、思考、サブエージェントを表示する WebView タイムラインペイン。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.timeline-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.timeline-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.podcast",
+      "name": "Podcast",
+      "author": "Hyla",
+      "description": "Podcast player pane with RSS/Apple/Xiaoyuzhou subscriptions, curated discovery, bilingual transcripts, AI guide & Q&A, vocabulary notebook, offline cache, and coding-agent auto-pause.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/podcast",
+      "version": "1.0.0",
+      "min_hyla_version": "3.20.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "network",
+        "secrets"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "播客",
+          "description": "播客窗格插件：支持 RSS / Apple Podcasts / 小宇宙订阅、精选发现、双语字幕、AI 导读与问答、生词本、离线缓存及编程 Agent 完成时自动暂停。"
+        },
+        "ja": {
+          "name": "ポッドキャスト",
+          "description": "RSS / Apple Podcasts / 小宇宙の購読、厳選ディスカバリー、バイリンガル字幕、AI ガイド・Q&A、単語帳、オフライン保存、コーディングエージェント連携の自動一時停止を備えたポッドキャストペイン。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.podcast-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.podcast-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.iptv",
+      "name": "IPTV",
+      "author": "Hyla",
+      "description": "Minimalist Apple TV-inspired IPTV live TV pane with XMLTV program guide, single or batch M3U import, HTML source auto-discovery, channel logos, multi-line failover, and HLS proxying.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/iptv",
+      "version": "1.2.2",
+      "min_hyla_version": "3.20.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "network"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "IPTV 直播",
+          "description": "简约大气的 Apple TV 风格 IPTV 电视直播窗格，支持单个或批量导入 M3U 源、网页地址自动提取 M3U、台标墙、多线路切换与 HLS 本地代理播放。"
+        },
+        "ja": {
+          "name": "IPTV",
+          "description": "Apple TV 風のミニマルな IPTV ライブ視聴ペイン。M3U の単体・一括登録、HTML からの M3U 自動検出、チャンネルロゴ表示、マルチ回線フォールバックに対応。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.iptv-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.iptv-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.pomodoro",
+      "name": "Pomodoro",
+      "author": "Hyla",
+      "description": "Refined Pomodoro focus timer pane with radial watch dial, task queue estimator, 7-day focus analytics, Web Audio chimes & ambient soundscapes, and desktop notifications.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/pomodoro",
+      "version": "1.0.1",
+      "min_hyla_version": "3.20.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "notifications"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "番茄钟",
+          "description": "精致优雅的番茄钟专注窗格，提供精密表盘计时、任务队列与完成时间估算、7 天专注统计、本地白噪音与提示音以及桌面通知。"
+        },
+        "ja": {
+          "name": "ポモドーロ",
+          "description": "精巧なダイヤルタイマー、タスクキューと完了予測、7日間の集中レポート、ローカル合成チャイム＆環境音、デスクトップ通知を備えたポモドーロペイン。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.pomodoro-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.pomodoro-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.webgames",
+      "name": "Web Games",
+      "author": "Hyla",
+      "description": "Browse, search, favorite, and play Bee.games HTML5 mini-games in-pane with offline catalog fallback and automatic pause when coding agents finish.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/webgames",
+      "version": "2.0.0",
+      "min_hyla_version": "3.32.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "network"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "beeGames 游戏",
+          "description": "基于 Bee.games 的在线小游戏窗格：支持分类浏览、实时搜索、收藏、最近游玩、离线目录兜底以及编码 Agent 完成时自动暂停。"
+        },
+        "ja": {
+          "name": "beeGames ゲーム",
+          "description": "Bee.games の HTML5 ミニゲームをペイン内で検索・お気に入り・履歴管理・プレイでき、オフラインフォールバックとエージェント完了時の自動一時停止に対応しています。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.webgames-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.webgames-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.hongguo",
+      "name": "Hongguo Drama",
+      "author": "Hyla",
+      "description": "Short drama pane with catalog discovery, search, watch history, local ffmpeg decryption, Picture-in-Picture, and coding-agent auto-pause.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/hongguo",
+      "version": "1.0.0",
+      "min_hyla_version": "3.20.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "network"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "红果短剧",
+          "description": "红果短剧窗格：支持频道浏览、搜索、追剧历史、本地 ffmpeg 解密播放、画中画与编码 Agent 完成时自动暂停。"
+        },
+        "ja": {
+          "name": "紅果ショートドラマ",
+          "description": "チャンネル閲覧、検索、視聴履歴、ローカル ffmpeg 復号再生、ピクチャーインピクチャー、エージェント完了時の自動一時停止に対応したショートドラマペイン。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.hongguo-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.hongguo-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.camera",
+      "name": "Camera",
+      "author": "Hyla",
+      "description": "Camera pane with a live preview, microphone, and a recording saved to Downloads. Made for tutorials.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/camera",
+      "version": "1.0.2",
+      "min_hyla_version": "3.33.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "media.capture"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "摄像头",
+          "description": "摄像头窗格：实时预览、麦克风，并把录像保存到“下载”。适合录教程。"
+        },
+        "ja": {
+          "name": "カメラ",
+          "description": "ライブプレビュー、マイク、ダウンロードへの録画保存を備えたカメラペイン。チュートリアル向け。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.camera-{version}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.camera-{version}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.music",
+      "name": "Music",
+      "author": "Hyla",
+      "description": "Native music player pane with synced LRC lyrics, downloaded from LRCLIB, albums, playlists, local library scanning, and a persistent sidebar mini-player.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/music",
+      "version": "1.0.3",
+      "min_hyla_version": "3.35.0",
+      "permissions": [
+        "ui.webview",
+        "ui.slot",
+        "session.read",
+        "network"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "音乐",
+          "description": "原生音乐播放器窗格：支持从 LRCLIB 自动搜索下载同步歌词、专辑墙、播放列表、本地曲库扫描，并在侧边栏底部提供常驻迷你控制条。"
+        },
+        "ja": {
+          "name": "ミュージック",
+          "description": "LRCLIB から同期歌詞を自動検索・ダウンロードできる、アルバム・プレイリスト・ローカル曲スキャン対応の音楽プレーヤーペイン。ペインを閉じてもサイドバー下部のミニプレーヤーで再生・操作できます。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.music-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.music-{version}-{os}-{arch}.hylapkg.sha256"
+    },
+    {
+      "id": "hyla.magpie",
+      "name": "Magpie",
+      "author": "Hyla",
+      "description": "Displays Magpie coding agent gateway usage, cost, tokens, and plan limits.",
+      "homepage": "https://github.com/smallnest/hyla-plugins/tree/master/plugins/magpie",
+      "version": "1.0.0",
+      "min_hyla_version": "3.37.0",
+      "permissions": [
+        "ui.slot",
+        "session.read",
+        "network"
+      ],
+      "i18n": {
+        "zh-Hans": {
+          "name": "Magpie",
+          "description": "显示 Magpie 编码 agent 网关的用量、费用、Token 和套餐限额。"
+        },
+        "ja": {
+          "name": "Magpie",
+          "description": "Magpie コーディングエージェントのゲートウェイ使用量、コスト、トークン、プラン上限を表示します。"
+        }
+      },
+      "download_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.magpie-{version}-{os}-{arch}.hylapkg",
+      "sha256_url": "https://github.com/smallnest/hyla-plugins/releases/latest/download/hyla.magpie-{version}-{os}-{arch}.hylapkg.sha256"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and Pack Plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test plugin builder
+        run: go vet ./scripts/build-plugins && go test -race ./scripts/build-plugins
+      - name: Verify plugin_market.json
+        run: go run ./scripts/build-plugins -verify-market plugin_market.json
+      - name: Test plugins
+        run: |
+          set -eu
+          found=0
+          for mod in plugins/*/go.mod; do
+            [ -f "$mod" ] || continue
+            found=1
+            dir="$(dirname "$mod")"
+            echo "Testing $dir"
+            (cd "$dir" && go vet ./... && go test -race ./...)
+          done
+          test "$found" -eq 1
+      - name: Build and pack plugins
+        run: sh scripts/build-plugins.sh
+      - name: Verify checksums
+        run: (cd build/plugins && sha256sum -c *.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins
+          path: |
+            build/plugins/*.hylapkg
+            build/plugins/*.hylapkg.sha256

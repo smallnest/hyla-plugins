@@ -1,0 +1,74 @@
+api_version = 1
+id = "hyla.webgames"
+name = "Web Games"
+version = "2.0.0"
+description = "Browse, search, favorite, and play Bee.games HTML5 mini-games in-pane with offline catalog fallback and automatic pause when coding agents finish."
+author = "Hyla"
+homepage = "https://github.com/smallnest/hyla-plugins/tree/master/plugins/webgames"
+
+[engines]
+hyla = ">=3.32.0"
+
+[permissions]
+scopes = ["ui.webview", "ui.slot", "session.read", "network"]
+
+[app]
+command = ["./bin/hyla-webgames"]
+transport = "stdio"
+auto_start = true
+
+[[actions]]
+id = "open"
+title = "Open Web Games Pane"
+menu = "Pane"
+shortcut = "CmdOrCtrl+Alt+W"
+palette = true
+remote = true
+target = "app"
+view = "webgames"
+
+[[ui.slots]]
+id = "webgames"
+mount = "pane"
+title = "Web Games"
+mode = "webview"
+host = "app"
+web_root = "web"
+entry = "index.html"
+order = 45
+allow_frames = true
+
+[[settings]]
+key = "auto_pause"
+title = "Auto-pause when agent finishes"
+description = "Pause active games automatically when a coding agent finishes its turn"
+type = "boolean"
+default = true
+
+[i18n.zh-Hans]
+name = "beeGames 游戏"
+description = "基于 Bee.games 的在线小游戏窗格：支持分类浏览、实时搜索、收藏、最近游玩、离线目录兜底以及编码 Agent 完成时自动暂停。"
+
+[i18n.zh-Hans.actions]
+open = "打开 beeGames 游戏窗格"
+
+[i18n.zh-Hans.slots]
+webgames = "beeGames 游戏"
+
+[i18n.zh-Hans.settings.auto_pause]
+title = "Agent 完成时自动暂停"
+description = "当编码智能体结束本轮输出时自动暂停当前游戏"
+
+[i18n.ja]
+name = "beeGames ゲーム"
+description = "Bee.games の HTML5 ミニゲームをペイン内で検索・お気に入り・履歴管理・プレイでき、オフラインフォールバックとエージェント完了時の自動一時停止に対応しています。"
+
+[i18n.ja.actions]
+open = "beeGames ゲームペインを開く"
+
+[i18n.ja.slots]
+webgames = "beeGames ゲーム"
+
+[i18n.ja.settings.auto_pause]
+title = "エージェント完了時に自動一時停止"
+description = "コーディングエージェントがターンを終えるとゲームを自動で一時停止します"
