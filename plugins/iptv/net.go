@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"net"
 	"net/http"
@@ -57,32 +58,11 @@ func buildNetConfig(settings map[string]any) NetConfig {
 }
 
 func validateHTTPURL(raw string) (*url.URL, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return nil, fmt.Errorf("URL must not be empty")
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil {
-		return nil, err
-	}
-	if !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https") {
-		return nil, fmt.Errorf("unsupported URL scheme %q (expected http or https)", u.Scheme)
-	}
-	if strings.TrimSpace(u.Host) == "" {
-		return nil, fmt.Errorf("URL %q missing host", trimmed)
-	}
-	return u, nil
+	return pluginkit.ValidateHTTPURL(raw)
 }
 
 func isLocalHost(host string) bool {
-	h := strings.ToLower(strings.TrimSuffix(host, "."))
-	if h == "" || h == "localhost" || h == "::1" || strings.HasSuffix(h, ".local") {
-		return true
-	}
-	if ip := net.ParseIP(h); ip != nil {
-		return ip.IsLoopback() || ip.IsPrivate()
-	}
-	return false
+	return pluginkit.IsLocalHost(host)
 }
 
 func resolveEnvOrSystemProxy(req *http.Request) (*url.URL, error) {

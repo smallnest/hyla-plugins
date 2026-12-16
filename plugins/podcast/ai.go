@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"net/http"
 	"net/url"
@@ -38,13 +39,13 @@ type aiMessage struct {
 }
 
 type WordLookupResult struct {
-	Word        string   `json:"word"`
-	Phonetic    string   `json:"phonetic,omitempty"`
-	AudioURL    string   `json:"audioUrl,omitempty"`
-	PartOfSpeech string  `json:"partOfSpeech,omitempty"`
-	Definitions []string `json:"definitions,omitempty"`
-	Meaning     string   `json:"meaning,omitempty"`
-	ContextNote string   `json:"contextNote,omitempty"`
+	Word         string   `json:"word"`
+	Phonetic     string   `json:"phonetic,omitempty"`
+	AudioURL     string   `json:"audioUrl,omitempty"`
+	PartOfSpeech string   `json:"partOfSpeech,omitempty"`
+	Definitions  []string `json:"definitions,omitempty"`
+	Meaning      string   `json:"meaning,omitempty"`
+	ContextNote  string   `json:"contextNote,omitempty"`
 }
 
 func providerPreset(provider string) (baseURL, model string) {
@@ -225,7 +226,7 @@ func formatTranscriptContext(ep Episode, segs []TranscriptSegment) string {
 }
 
 func responseLanguageInstruction(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "Simplified Chinese (简体中文)"
 	case "ja":

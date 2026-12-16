@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"log"
 	"net"
@@ -23,10 +24,10 @@ import (
 )
 
 const (
-	maxLogoBytes      = 2 << 20
-	maxHLSManifestB   = 4 << 20
-	maxHLSEntries     = 4096
-	maxProbeRangeB    = 64 << 10
+	maxLogoBytes    = 2 << 20
+	maxHLSManifestB = 4 << 20
+	maxHLSEntries   = 4096
+	maxProbeRangeB  = 64 << 10
 )
 
 type hlsTarget struct {
@@ -36,14 +37,14 @@ type hlsTarget struct {
 }
 
 type MediaServer struct {
-	store     *Store
-	netc      *netClients
-	cfgFn     func() NetConfig
-	token     string
-	baseURL   string
-	ln        net.Listener
-	srv       *http.Server
-	logoSem   chan struct{}
+	store   *Store
+	netc    *netClients
+	cfgFn   func() NetConfig
+	token   string
+	baseURL string
+	ln      net.Listener
+	srv     *http.Server
+	logoSem chan struct{}
 
 	logoMu   sync.RWMutex
 	logoURLs map[string]string
@@ -181,6 +182,7 @@ func (ms *MediaServer) lookupHLSTarget(key string) (hlsTarget, bool) {
 
 func setCORSHeaders(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Range, If-Range")
 	w.Header().Set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type")
@@ -260,14 +262,14 @@ func (ms *MediaServer) proxyMedia(w http.ResponseWriter, r *http.Request, target
 	}
 	resp, err := ms.netc.doSmart(r.Context(), r.Method, target.URL, hdrs, cfg, true, true)
 	if err != nil {
-		log.Printf("iptv media: upstream failed (%s): %v", target.URL, err)
+		log.Printf("iptv media: upstream failed (%s): %v", pluginkit.RedactURL(target.URL), err)
 		http.Error(w, fmt.Sprintf("upstream media error: %v", err), http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		log.Printf("iptv media: upstream HTTP %d (%s)", resp.StatusCode, target.URL)
+		log.Printf("iptv media: upstream HTTP %d (%s)", resp.StatusCode, pluginkit.RedactURL(target.URL))
 		w.WriteHeader(resp.StatusCode)
 		if r.Method != http.MethodHead {
 			_, _ = io.Copy(w, io.LimitReader(resp.Body, 4096))

@@ -909,7 +909,7 @@ func TestAutoFetchLyricsOnPlayAndManualFetch(t *testing.T) {
 	if _, err := svc.store.AddFolder(musicDir); err != nil {
 		t.Fatal(err)
 	}
-	svc.rescanLibrary()
+	svc.scanLibrarySync()
 
 	_, tracks, _, _, _, _, _ := svc.store.Snapshot(nil)
 	byPath := make(map[string]Track, len(tracks))

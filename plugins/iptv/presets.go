@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"log"
 	"net/http"
@@ -238,22 +239,22 @@ func (pl *presetList) refresh() {
 	defer cancel()
 	resp, err := pl.netc.doSmart(ctx, http.MethodGet, presetsURL, requestHeaders{Accept: "text/markdown,text/plain,*/*"}, pl.cfgFn(), false, false)
 	if err != nil {
-		log.Printf("iptv presets %s: %v", presetsURL, err)
+		log.Printf("iptv presets %s: %v", pluginkit.RedactURL(presetsURL), err)
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		log.Printf("iptv presets %s: HTTP %s", presetsURL, resp.Status)
+		log.Printf("iptv presets %s: HTTP %s", pluginkit.RedactURL(presetsURL), resp.Status)
 		return
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, presetsMaxBytes))
 	if err != nil {
-		log.Printf("iptv presets %s: %v", presetsURL, err)
+		log.Printf("iptv presets %s: %v", pluginkit.RedactURL(presetsURL), err)
 		return
 	}
 	items, err := parsePresetsMarkdown(string(data))
 	if err != nil {
-		log.Printf("iptv presets %s: %v", presetsURL, err)
+		log.Printf("iptv presets %s: %v", pluginkit.RedactURL(presetsURL), err)
 		return
 	}
 	pl.mu.Lock()

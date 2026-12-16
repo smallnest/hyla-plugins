@@ -14,6 +14,10 @@ import (
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
 
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.0.0"
+
 const (
 	pluginID              = "hyla.magpie"
 	slotID                = "magpie"
@@ -132,7 +136,7 @@ func newPlugin(st *magpieState) *hylaplugin.Plugin {
 	}
 	return &hylaplugin.Plugin{
 		Name:          "Magpie",
-		Version:       "1.0.0",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.declarative"},
 		Subscriptions: []string{"theme.changed", "settings.changed"},
 		OnInitialize: func(ctx context.Context, host *hylaplugin.Host, p hylaplugin.InitializeParams) error {

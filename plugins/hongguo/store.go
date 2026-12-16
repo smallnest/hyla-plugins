@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"math"
 	"os"
 	"path/filepath"
@@ -52,11 +53,7 @@ func writeAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return pluginkit.WriteFileAtomic(path, data, 0o600)
 }
 
 // migrateLegacyDir copies profile.json, history.json, and prefs.json from the

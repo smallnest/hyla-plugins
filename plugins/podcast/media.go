@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"log"
 	"mime"
@@ -158,11 +159,17 @@ func (ms *MediaServer) clients() (streamClient, coverClient *http.Client) {
 	return sc, cc
 }
 
-func (ms *MediaServer) handleAudio(w http.ResponseWriter, r *http.Request) {
+// setCORSHeaders sets the headers for media served to the WebView.
+func setCORSHeaders(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Range, If-Range")
 	w.Header().Set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type")
+}
+
+func (ms *MediaServer) handleAudio(w http.ResponseWriter, r *http.Request) {
+	setCORSHeaders(w)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
@@ -220,14 +227,14 @@ func (ms *MediaServer) handleAudio(w http.ResponseWriter, r *http.Request) {
 	client, _ := ms.clients()
 	resp, err := client.Do(upReq)
 	if err != nil {
-		log.Printf("podcast media: upstream request failed for %s (%s): %v", ep.ID, ep.AudioURL, err)
+		log.Printf("podcast media: upstream request failed for %s (%s): %v", ep.ID, pluginkit.RedactURL(ep.AudioURL), err)
 		http.Error(w, fmt.Sprintf("upstream audio error: %v", err), http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		log.Printf("podcast media: upstream HTTP %d for %s (%s)", resp.StatusCode, ep.ID, ep.AudioURL)
+		log.Printf("podcast media: upstream HTTP %d for %s (%s)", resp.StatusCode, ep.ID, pluginkit.RedactURL(ep.AudioURL))
 		for _, hdr := range []string{"Content-Type", "Content-Length"} {
 			if v := resp.Header.Get(hdr); v != "" {
 				w.Header().Set(hdr, v)
@@ -424,7 +431,7 @@ func resolveAudioContentType(upstreamCT, declaredType string, sources ...string)
 }
 
 func (ms *MediaServer) handleCover(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+	setCORSHeaders(w)
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -461,7 +468,7 @@ func (ms *MediaServer) handleCover(w http.ResponseWriter, r *http.Request) {
 	_, client := ms.clients()
 	data, _, err := fetchBytes(r.Context(), client, rawURL, maxCoverBytes)
 	if err != nil {
-		log.Printf("podcast media: cover fetch failed (%s): %v", rawURL, err)
+		log.Printf("podcast media: cover fetch failed (%s): %v", pluginkit.RedactURL(rawURL), err)
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}

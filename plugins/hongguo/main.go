@@ -1,9 +1,11 @@
 package main
 
+
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"log"
 	"os"
 	"path/filepath"
@@ -14,6 +16,10 @@ import (
 
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
+
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.0.0"
 
 const (
 	pluginID = "hyla.hongguo"
@@ -51,7 +57,7 @@ func newHongguoPluginService() *hongguoPluginService {
 
 func (s *hongguoPluginService) initRuntime(ctx context.Context, host *hylaplugin.Host, dataDir, locale string, rawSettings map[string]any) error {
 	if strings.TrimSpace(locale) != "" {
-		s.locale = normalizeLocale(locale)
+		s.locale = pluginkit.NormalizeLocale(locale)
 	}
 	if strings.TrimSpace(dataDir) == "" {
 		dir, err := os.MkdirTemp("", "hyla-hongguo-data-*")
@@ -109,9 +115,13 @@ func (s *hongguoPluginService) shutdown() {
 	s.mu.Lock()
 	ms := s.media
 	s.media = nil
+	svc := s.svc
 	s.mu.Unlock()
 	if ms != nil {
 		ms.Close()
+	}
+	if svc != nil {
+		svc.Close()
 	}
 }
 
@@ -155,7 +165,7 @@ func (s *hongguoPluginService) handleAction(ctx context.Context, host *hylaplugi
 		return hylaplugin.ActionInvokeResult{}, err
 	}
 	var sessID, splitID string
-	if sess := findSession(stRes, p.SessionID, p.PaneID); sess != nil {
+	if sess := pluginkit.FindSession(stRes, p.SessionID, p.PaneID); sess != nil {
 		sessID = sess.ID
 		splitID = p.PaneID
 		if splitID == "" {
@@ -238,7 +248,7 @@ func (s *hongguoPluginService) handleWebRPC(ctx context.Context, host *hylaplugi
 	hasFF := s.hasFFmpeg
 	s.mu.RUnlock()
 	if strings.TrimSpace(p.Locale) != "" {
-		loc = normalizeLocale(p.Locale)
+		loc = pluginkit.NormalizeLocale(p.Locale)
 		s.mu.Lock()
 		s.locale = loc
 		s.mu.Unlock()
@@ -263,7 +273,9 @@ func (s *hongguoPluginService) handleWebRPC(ctx context.Context, host *hylaplugi
 			Force   bool     `json:"force"`
 		}
 		if len(p.Params) > 0 {
-			_ = json.Unmarshal(p.Params, &req)
+			if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+				return hylaplugin.WebViewRPCResult{}, derr
+			}
 		}
 		seenMap := make(map[string]struct{}, len(req.Seen))
 		for _, id := range req.Seen {
@@ -371,13 +383,18 @@ func (s *hongguoPluginService) handleWebRPC(ctx context.Context, host *hylaplugi
 			EpisodeID    string `json:"episodeId"`
 			PreferredDef string `json:"preferredDef"`
 		}
-		if json.Unmarshal(p.Params, &req) == nil && strings.TrimSpace(req.EpisodeID) != "" {
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
+		if strings.TrimSpace(req.EpisodeID) != "" {
 			def := req.PreferredDef
 			if def == "" {
 				def = cfg.PreferredDefinition
 			}
+			// The request context ends when the RPC returns; the prefetch
+			// must keep running after that, so it gets its own deadline.
+			pctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			go func(epID, pDef string) {
-				pctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 				defer cancel()
 				svc.Prefetch(pctx, epID, pDef)
 			}(req.EpisodeID, def)
@@ -468,7 +485,7 @@ func (s *hongguoPluginService) handleNotify(ctx context.Context, host *hylaplugi
 			Locale string `json:"locale"`
 		}
 		if json.Unmarshal(ev.Data, &data) == nil && strings.TrimSpace(data.Locale) != "" {
-			loc := normalizeLocale(data.Locale)
+			loc := pluginkit.NormalizeLocale(data.Locale)
 			s.mu.Lock()
 			s.locale = loc
 			h := s.host
@@ -551,51 +568,8 @@ func (s *hongguoPluginService) emitAgentPaused(sessionID, paneID, agent, status 
 	})
 }
 
-func findSession(res *hylaplugin.HostGetStateResult, sessionID, paneID string) *hylaplugin.Session {
-	if res == nil || len(res.State.Sessions) == 0 {
-		return nil
-	}
-	sessions := res.State.Sessions
-	if sessionID != "" {
-		for i := range sessions {
-			if sessions[i].ID == sessionID {
-				return &sessions[i]
-			}
-		}
-	}
-	if paneID != "" {
-		for i := range sessions {
-			for j := range sessions[i].Panes {
-				if sessions[i].Panes[j].ID == paneID {
-					return &sessions[i]
-				}
-			}
-		}
-	}
-	if res.ActiveSession != "" {
-		for i := range sessions {
-			if sessions[i].ID == res.ActiveSession {
-				return &sessions[i]
-			}
-		}
-	}
-	return &sessions[0]
-}
-
-func normalizeLocale(loc string) string {
-	l := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(loc, "_", "-")))
-	switch {
-	case l == "zh-hans" || l == "zh-cn" || l == "zh-sg" || l == "zh" || strings.HasPrefix(l, "zh-hans"):
-		return "zh-Hans"
-	case l == "ja" || strings.HasPrefix(l, "ja-"):
-		return "ja"
-	default:
-		return "en"
-	}
-}
-
 func localizedTitle(loc string) string {
-	switch normalizeLocale(loc) {
+	switch pluginkit.NormalizeLocale(loc) {
 	case "zh-Hans":
 		return "红果短剧"
 	case "ja":
@@ -609,7 +583,7 @@ func newPlugin() *hylaplugin.Plugin {
 	svc := newHongguoPluginService()
 	return &hylaplugin.Plugin{
 		Name:          "Hongguo Drama",
-		Version:       "1.0.0",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.webview"},
 		Subscriptions: []string{"pane.status", "session.state", "locale.changed", "settings.changed"},
 		OnInitialize: func(ctx context.Context, host *hylaplugin.Host, p hylaplugin.InitializeParams) error {

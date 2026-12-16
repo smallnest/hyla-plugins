@@ -1,9 +1,11 @@
 package main
 
+
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"log"
 	"os"
 	"strings"
@@ -12,6 +14,10 @@ import (
 
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
+
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.2.2"
 
 const (
 	pluginID = "hyla.iptv"
@@ -178,7 +184,7 @@ func (s *iptvService) ensureStore() (*Store, *MediaServer, error) {
 }
 
 func (s *iptvService) setLocale(loc string) string {
-	norm := normalizeLocale(loc)
+	norm := pluginkit.NormalizeLocale(loc)
 	s.mu.Lock()
 	s.locale = norm
 	s.mu.Unlock()
@@ -336,7 +342,7 @@ func (s *iptvService) handleAction(ctx context.Context, host *hylaplugin.Host, p
 	if err != nil {
 		return hylaplugin.ActionInvokeResult{}, err
 	}
-	sess := findSession(st, p.SessionID, p.PaneID)
+	sess := pluginkit.FindSession(st, p.SessionID, p.PaneID)
 	var sessID, splitID string
 	if sess != nil {
 		sessID = sess.ID
@@ -379,7 +385,9 @@ func (s *iptvService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, p
 			Input string `json:"input"`
 			Name  string `json:"name"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		cfg := s.getConfig()
 		s.mu.RLock()
 		if s.epg == nil {
@@ -439,7 +447,9 @@ func (s *iptvService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, p
 			SourceID string `json:"sourceId"`
 			Enabled  bool   `json:"enabled"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if terr := st.ToggleSource(req.SourceID, req.Enabled); terr != nil {
 			return hylaplugin.WebViewRPCResult{}, terr
 		}
@@ -450,7 +460,9 @@ func (s *iptvService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, p
 		var req struct {
 			SourceID string `json:"sourceId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if rerr := st.RemoveSource(req.SourceID); rerr != nil {
 			return hylaplugin.WebViewRPCResult{}, rerr
 		}
@@ -466,7 +478,9 @@ func (s *iptvService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, p
 		var req struct {
 			ChannelID string `json:"channelId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		fav, terr := st.ToggleFavorite(req.ChannelID)
 		if terr != nil {
 			return hylaplugin.WebViewRPCResult{}, terr
@@ -483,7 +497,9 @@ func (s *iptvService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, p
 			ChannelID string `json:"channelId"`
 			LineIdx   int    `json:"lineIdx"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if werr := st.RecordWatch(req.ChannelID, req.LineIdx); werr != nil {
 			return hylaplugin.WebViewRPCResult{}, werr
 		}
@@ -659,56 +675,8 @@ func (s *iptvService) handleNotify(ctx context.Context, host *hylaplugin.Host, e
 	}
 }
 
-func findSession(res *hylaplugin.HostGetStateResult, sessionID, paneID string) *hylaplugin.Session {
-	if res == nil || len(res.State.Sessions) == 0 {
-		return nil
-	}
-	sessions := res.State.Sessions
-	if sessionID != "" {
-		for i := range sessions {
-			if sessions[i].ID == sessionID {
-				return &sessions[i]
-			}
-		}
-	}
-	if paneID != "" {
-		for i := range sessions {
-			for j := range sessions[i].Panes {
-				if sessions[i].Panes[j].ID == paneID {
-					return &sessions[i]
-				}
-			}
-		}
-	}
-	if res.ActiveSession != "" {
-		for i := range sessions {
-			if sessions[i].ID == res.ActiveSession {
-				return &sessions[i]
-			}
-		}
-	}
-	return &sessions[0]
-}
-
-func normalizeLocale(loc string) string {
-	l := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(loc, "_", "-")))
-	switch {
-	case l == "zh-hans" || l == "zh-cn" || l == "zh-sg" || l == "zh" || strings.HasPrefix(l, "zh-hans"):
-		return "zh-Hans"
-	case l == "ja" || strings.HasPrefix(l, "ja-"):
-		return "ja"
-	case l == "en" || strings.HasPrefix(l, "en-"):
-		return "en"
-	default:
-		if strings.TrimSpace(loc) != "" {
-			return strings.TrimSpace(loc)
-		}
-		return "en"
-	}
-}
-
 func localizedIPTVTitle(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "IPTV 直播"
 	default:
@@ -720,7 +688,7 @@ func newPlugin() *hylaplugin.Plugin {
 	svc := newIPTVService()
 	return &hylaplugin.Plugin{
 		Name:          "IPTV",
-		Version:       "1.0.0",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.webview"},
 		Subscriptions: []string{"pane.status", "session.state", "locale.changed", "settings.changed"},
 		OnInitialize: func(ctx context.Context, host *hylaplugin.Host, p hylaplugin.InitializeParams) error {

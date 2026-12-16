@@ -1,10 +1,12 @@
 package main
 
+
 import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"log"
 	"net/http"
@@ -18,6 +20,10 @@ import (
 
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
+
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.0.0"
 
 const (
 	pluginID = "hyla.podcast"
@@ -139,7 +145,7 @@ func (s *podcastService) ensureStore() (*Store, *MediaServer, error) {
 }
 
 func (s *podcastService) setLocale(loc string) string {
-	norm := normalizeLocale(loc)
+	norm := pluginkit.NormalizeLocale(loc)
 	s.mu.Lock()
 	s.locale = norm
 	s.mu.Unlock()
@@ -276,7 +282,7 @@ func (s *podcastService) handleAction(ctx context.Context, host *hylaplugin.Host
 	if err != nil {
 		return hylaplugin.ActionInvokeResult{}, err
 	}
-	sess := findSession(st, p.SessionID, p.PaneID)
+	sess := pluginkit.FindSession(st, p.SessionID, p.PaneID)
 	var sessID, splitID string
 	if sess != nil {
 		sessID = sess.ID
@@ -319,7 +325,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			Query   string `json:"query"`
 			Country string `json:"country"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		results, rerr := SearchITunes(ctx, s.httpClient(20*time.Second), s.itunesBaseURL, req.Query, req.Country)
 		if rerr != nil {
 			return hylaplugin.WebViewRPCResult{}, rerr
@@ -337,7 +345,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			DiscoverID string `json:"discoverId"`
 			Category   string `json:"category"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		feed, eps, serr := s.subscribe(ctx, st, req.Input, req.DiscoverID, req.Category)
 		if serr != nil {
 			return hylaplugin.WebViewRPCResult{}, serr
@@ -355,7 +365,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			FeedID string `json:"feedId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if rerr := st.RemoveFeed(req.FeedID); rerr != nil {
 			return hylaplugin.WebViewRPCResult{}, rerr
 		}
@@ -365,7 +377,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			FeedID string `json:"feedId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if req.FeedID != "" {
 			f, ok := st.GetFeed(req.FeedID)
 			if !ok {
@@ -393,24 +407,18 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			XML string `json:"xml"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		entries, perr := ParseOPML([]byte(req.XML))
 		if perr != nil {
 			return hylaplugin.WebViewRPCResult{}, perr
 		}
-		added := 0
-		var failed []string
-		for _, ent := range entries {
-			if _, _, serr := s.subscribe(ctx, st, ent.FeedURL, "", ""); serr != nil {
-				failed = append(failed, ent.FeedURL)
-			} else {
-				added++
-			}
-		}
+		added, failedList := s.importOPMLFeeds(ctx, st, entries)
 		data = map[string]any{
 			"added":     added,
 			"total":     len(entries),
-			"failed":    failed,
+			"failed":    failedList,
 			"bootstrap": s.rpcBootstrap(ctx, st, ms, loc),
 		}
 
@@ -422,7 +430,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, det, derr := s.loadEpisodeDetail(ctx, st, req.EpisodeID)
 		if derr != nil {
 			return hylaplugin.WebViewRPCResult{}, derr
@@ -440,7 +450,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			Completed      bool    `json:"completed"`
 			PlayedDeltaSec float64 `json:"playedDeltaSec"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, stats, perr := st.SaveProgress(req.EpisodeID, req.PositionSec, req.DurationSec, req.Completed, req.PlayedDeltaSec)
 		if perr != nil {
 			return hylaplugin.WebViewRPCResult{}, perr
@@ -454,7 +466,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, terr := st.ToggleFavorite(req.EpisodeID)
 		if terr != nil {
 			return hylaplugin.WebViewRPCResult{}, terr
@@ -465,7 +479,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			Queue []string `json:"queue"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		q, qerr := st.SetQueue(req.Queue)
 		if qerr != nil {
 			return hylaplugin.WebViewRPCResult{}, qerr
@@ -476,7 +492,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, ok := st.GetEpisode(req.EpisodeID)
 		if !ok {
 			return hylaplugin.WebViewRPCResult{}, hylaplugin.NewError(hylaplugin.ErrCodeTargetNotFound, "episode not found")
@@ -489,7 +507,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, ok := st.GetEpisode(req.EpisodeID)
 		if !ok {
 			return hylaplugin.WebViewRPCResult{}, hylaplugin.NewError(hylaplugin.ErrCodeTargetNotFound, "episode not found")
@@ -522,7 +542,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			Content   string `json:"content"`
 			Format    string `json:"format"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		segs := ParseTranscriptAuto([]byte(req.Content), req.Format, "")
 		if len(segs) == 0 {
 			return hylaplugin.WebViewRPCResult{}, fmt.Errorf("no transcript segments found in pasted text")
@@ -542,7 +564,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			TargetLang string `json:"targetLang"`
 			Force      bool   `json:"force"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if _, ok := st.GetEpisode(req.EpisodeID); !ok {
 			return hylaplugin.WebViewRPCResult{}, hylaplugin.NewError(hylaplugin.ErrCodeTargetNotFound, "episode not found")
 		}
@@ -554,7 +578,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, ok := st.GetEpisode(req.EpisodeID)
 		if !ok {
 			return hylaplugin.WebViewRPCResult{}, hylaplugin.NewError(hylaplugin.ErrCodeTargetNotFound, "episode not found")
@@ -569,7 +595,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			Format    string `json:"format"`
 			Mode      string `json:"mode"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, ok := st.GetEpisode(req.EpisodeID)
 		if !ok {
 			return hylaplugin.WebViewRPCResult{}, hylaplugin.NewError(hylaplugin.ErrCodeTargetNotFound, "episode not found")
@@ -586,7 +614,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		ep, ok := st.GetEpisode(req.EpisodeID)
 		if !ok {
 			return hylaplugin.WebViewRPCResult{}, hylaplugin.NewError(hylaplugin.ErrCodeTargetNotFound, "episode not found")
@@ -600,7 +630,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			EpisodeID string `json:"episodeId"`
 			Question  string `json:"question"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if strings.TrimSpace(req.Question) == "" {
 			return hylaplugin.WebViewRPCResult{}, fmt.Errorf("question must not be empty")
 		}
@@ -632,7 +664,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			EpisodeID string `json:"episodeId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		updatedDet, uerr := st.UpdateEpisodeDetail(req.EpisodeID, func(_ *Episode, d *EpisodeDetail) {
 			d.Chat = nil
 		})
@@ -647,7 +681,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			Sentence   string `json:"sentence"`
 			TargetLang string `json:"targetLang"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		res, werr := LookupWord(ctx, s.httpClient(15*time.Second), s.getConfig(), s.dictionaryAPIBase, s.googleTransBase, req.Word, req.Sentence, req.TargetLang)
 		if werr != nil {
 			return hylaplugin.WebViewRPCResult{}, werr
@@ -656,7 +692,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 
 	case "podcast.vocabAdd":
 		var req VocabEntry
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		list, verr := st.AddVocab(req)
 		if verr != nil {
 			return hylaplugin.WebViewRPCResult{}, verr
@@ -667,7 +705,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			ID string `json:"id"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		list, verr := st.DeleteVocab(req.ID)
 		if verr != nil {
 			return hylaplugin.WebViewRPCResult{}, verr
@@ -678,7 +718,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 		var req struct {
 			ID string `json:"id"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		list, verr := st.ReviewVocab(req.ID)
 		if verr != nil {
 			return hylaplugin.WebViewRPCResult{}, verr
@@ -702,7 +744,9 @@ func (s *podcastService) handleWebRPC(ctx context.Context, host *hylaplugin.Host
 			ASRAPIKey        *string `json:"asrApiKey"`
 			HTTPProxy        *string `json:"httpProxy"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		settingsMap := map[string]any{}
 		secretsMap := map[string]string{}
 		if req.AutoPauseOnAgent != nil {
@@ -1280,56 +1324,8 @@ func exportVocabCSV(vocab []VocabEntry) string {
 	return b.String()
 }
 
-func findSession(res *hylaplugin.HostGetStateResult, sessionID, paneID string) *hylaplugin.Session {
-	if res == nil || len(res.State.Sessions) == 0 {
-		return nil
-	}
-	sessions := res.State.Sessions
-	if sessionID != "" {
-		for i := range sessions {
-			if sessions[i].ID == sessionID {
-				return &sessions[i]
-			}
-		}
-	}
-	if paneID != "" {
-		for i := range sessions {
-			for j := range sessions[i].Panes {
-				if sessions[i].Panes[j].ID == paneID {
-					return &sessions[i]
-				}
-			}
-		}
-	}
-	if res.ActiveSession != "" {
-		for i := range sessions {
-			if sessions[i].ID == res.ActiveSession {
-				return &sessions[i]
-			}
-		}
-	}
-	return &sessions[0]
-}
-
-func normalizeLocale(loc string) string {
-	l := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(loc, "_", "-")))
-	switch {
-	case l == "zh-hans" || l == "zh-cn" || l == "zh-sg" || l == "zh" || strings.HasPrefix(l, "zh-hans"):
-		return "zh-Hans"
-	case l == "ja" || strings.HasPrefix(l, "ja-"):
-		return "ja"
-	case l == "en" || strings.HasPrefix(l, "en-"):
-		return "en"
-	default:
-		if strings.TrimSpace(loc) != "" {
-			return strings.TrimSpace(loc)
-		}
-		return "en"
-	}
-}
-
 func localizedPodcastTitle(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "播客"
 	case "ja":
@@ -1343,7 +1339,7 @@ func newPlugin() *hylaplugin.Plugin {
 	svc := newPodcastService()
 	return &hylaplugin.Plugin{
 		Name:          "Podcast",
-		Version:       "1.0.0",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.webview"},
 		Subscriptions: []string{"pane.status", "session.state", "locale.changed", "settings.changed"},
 		OnInitialize: func(ctx context.Context, host *hylaplugin.Host, p hylaplugin.InitializeParams) error {
@@ -1365,4 +1361,46 @@ func main() {
 	if err := hylaplugin.Run(newPlugin()); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// importOPMLFeeds subscribes to every feed in an OPML file with at most
+// opmlImportWorkers requests in flight. A sequential loop made a large import
+// block for minutes. The import stops at the request deadline.
+func (s *podcastService) importOPMLFeeds(ctx context.Context, st *Store, entries []OPMLEntry) (int, []string) {
+	const opmlImportWorkers = 4
+	type result struct {
+		url string
+		err error
+	}
+	results := make(chan result, len(entries))
+	sem := make(chan struct{}, opmlImportWorkers)
+	started := 0
+	for _, ent := range entries {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			goto collect
+		}
+		started++
+		go func(u string) {
+			defer func() { <-sem }()
+			_, _, err := s.subscribe(ctx, st, u, "", "")
+			results <- result{u, err}
+		}(ent.FeedURL)
+	}
+collect:
+	added := 0
+	var failed []string
+	for i := 0; i < started; i++ {
+		r := <-results
+		if r.err != nil {
+			failed = append(failed, r.url)
+		} else {
+			added++
+		}
+	}
+	if failed == nil {
+		failed = []string{}
+	}
+	return added, failed
 }

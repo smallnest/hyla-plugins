@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"log"
 	"os"
 	"strings"
@@ -12,6 +13,10 @@ import (
 
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
+
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.0.1"
 
 const (
 	pluginID     = "hyla.pomodoro"
@@ -157,7 +162,7 @@ func (s *pomodoroService) sendCompletionNotification(ev *CompletionEvent) {
 
 	if sessID == "" {
 		if stRes, err := h.GetState(ctx); err == nil {
-			if sess := findSession(stRes, "", ""); sess != nil {
+			if sess := pluginkit.FindSession(stRes, "", ""); sess != nil {
 				sessID = sess.ID
 				s.rememberSession(sessID)
 			}
@@ -185,7 +190,7 @@ func (s *pomodoroService) rememberSession(sessionID string) {
 }
 
 func (s *pomodoroService) setLocale(loc string) string {
-	norm := normalizeLocale(loc)
+	norm := pluginkit.NormalizeLocale(loc)
 	s.mu.Lock()
 	s.locale = norm
 	s.mu.Unlock()
@@ -251,7 +256,7 @@ func (s *pomodoroService) handleAction(ctx context.Context, host *hylaplugin.Hos
 	if err != nil {
 		return hylaplugin.ActionInvokeResult{}, err
 	}
-	sess := findSession(stRes, p.SessionID, p.PaneID)
+	sess := pluginkit.FindSession(stRes, p.SessionID, p.PaneID)
 	var sessID, splitID string
 	if sess != nil {
 		sessID = sess.ID
@@ -372,7 +377,9 @@ func (s *pomodoroService) handleWebRPC(ctx context.Context, host *hylaplugin.Hos
 			ID string `json:"id"`
 		}
 		if len(p.Params) > 0 {
-			_ = json.Unmarshal(p.Params, &req)
+			if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+				return hylaplugin.WebViewRPCResult{}, derr
+			}
 		}
 		snap, err = st.DeleteTask(req.ID, now)
 
@@ -381,7 +388,9 @@ func (s *pomodoroService) handleWebRPC(ctx context.Context, host *hylaplugin.Hos
 			ID string `json:"id"`
 		}
 		if len(p.Params) > 0 {
-			_ = json.Unmarshal(p.Params, &req)
+			if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+				return hylaplugin.WebViewRPCResult{}, derr
+			}
 		}
 		snap, err = st.ToggleTask(req.ID, now)
 
@@ -390,7 +399,9 @@ func (s *pomodoroService) handleWebRPC(ctx context.Context, host *hylaplugin.Hos
 			ID string `json:"id"`
 		}
 		if len(p.Params) > 0 {
-			_ = json.Unmarshal(p.Params, &req)
+			if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+				return hylaplugin.WebViewRPCResult{}, derr
+			}
 		}
 		snap, err = st.SelectTask(req.ID, now)
 
@@ -400,7 +411,9 @@ func (s *pomodoroService) handleWebRPC(ctx context.Context, host *hylaplugin.Hos
 			Delta int    `json:"delta"`
 		}
 		if len(p.Params) > 0 {
-			_ = json.Unmarshal(p.Params, &req)
+			if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+				return hylaplugin.WebViewRPCResult{}, derr
+			}
 		}
 		snap, err = st.MoveTask(req.ID, req.Delta, now)
 
@@ -469,56 +482,8 @@ func (s *pomodoroService) handleNotify(ctx context.Context, host *hylaplugin.Hos
 	}
 }
 
-func findSession(res *hylaplugin.HostGetStateResult, sessionID, paneID string) *hylaplugin.Session {
-	if res == nil || len(res.State.Sessions) == 0 {
-		return nil
-	}
-	sessions := res.State.Sessions
-	if sessionID != "" {
-		for i := range sessions {
-			if sessions[i].ID == sessionID {
-				return &sessions[i]
-			}
-		}
-	}
-	if paneID != "" {
-		for i := range sessions {
-			for j := range sessions[i].Panes {
-				if sessions[i].Panes[j].ID == paneID {
-					return &sessions[i]
-				}
-			}
-		}
-	}
-	if res.ActiveSession != "" {
-		for i := range sessions {
-			if sessions[i].ID == res.ActiveSession {
-				return &sessions[i]
-			}
-		}
-	}
-	return &sessions[0]
-}
-
-func normalizeLocale(loc string) string {
-	l := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(loc, "_", "-")))
-	switch {
-	case l == "zh-hans" || l == "zh-cn" || l == "zh-sg" || l == "zh" || strings.HasPrefix(l, "zh-hans"):
-		return "zh-Hans"
-	case l == "ja" || strings.HasPrefix(l, "ja-"):
-		return "ja"
-	case l == "en" || strings.HasPrefix(l, "en-"):
-		return "en"
-	default:
-		if strings.TrimSpace(loc) != "" {
-			return strings.TrimSpace(loc)
-		}
-		return "en"
-	}
-}
-
 func localizedPomodoroTitle(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "番茄钟"
 	case "ja":
@@ -529,7 +494,7 @@ func localizedPomodoroTitle(locale string) string {
 }
 
 func localizedCompletionMessage(locale string, ev *CompletionEvent) (string, string) {
-	loc := normalizeLocale(locale)
+	loc := pluginkit.NormalizeLocale(locale)
 	taskNote := ""
 	if ev.TaskTitle != "" {
 		taskNote = ev.TaskTitle
@@ -590,7 +555,7 @@ func newPlugin() *hylaplugin.Plugin {
 	svc := newPomodoroService()
 	return &hylaplugin.Plugin{
 		Name:          "Pomodoro",
-		Version:       "1.0.1",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.webview"},
 		Subscriptions: []string{"locale.changed", "settings.changed"},
 		OnInitialize: func(ctx context.Context, host *hylaplugin.Host, p hylaplugin.InitializeParams) error {

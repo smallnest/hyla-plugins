@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"log"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,10 @@ import (
 
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
+
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.0.0"
 
 const (
 	pluginID = "hyla.timeline"
@@ -67,37 +72,6 @@ func resolveTargetPane(sess *hylaplugin.Session, preferredID string) *hylaplugin
 	return nil
 }
 
-func findSession(res *hylaplugin.HostGetStateResult, sessionID, paneID string) *hylaplugin.Session {
-	if res == nil || len(res.State.Sessions) == 0 {
-		return nil
-	}
-	sessions := res.State.Sessions
-	if sessionID != "" {
-		for i := range sessions {
-			if sessions[i].ID == sessionID {
-				return &sessions[i]
-			}
-		}
-	}
-	if paneID != "" {
-		for i := range sessions {
-			for j := range sessions[i].Panes {
-				if sessions[i].Panes[j].ID == paneID {
-					return &sessions[i]
-				}
-			}
-		}
-	}
-	if res.ActiveSession != "" {
-		for i := range sessions {
-			if sessions[i].ID == res.ActiveSession {
-				return &sessions[i]
-			}
-		}
-	}
-	return &sessions[0]
-}
-
 func candidateForPane(p hylaplugin.Pane) paneCandidate {
 	label := p.Agent
 	if label == "" {
@@ -131,25 +105,8 @@ func timelineRunning(tl *hylaplugin.Timeline) bool {
 	return last.End == 0 || last.State == hylaplugin.StepRunning || last.State == hylaplugin.StepWaiting
 }
 
-func normalizeLocale(loc string) string {
-	l := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(loc, "_", "-")))
-	switch {
-	case l == "zh-hans" || l == "zh-cn" || l == "zh-sg" || l == "zh" || strings.HasPrefix(l, "zh-hans"):
-		return "zh-Hans"
-	case l == "ja" || strings.HasPrefix(l, "ja-"):
-		return "ja"
-	case l == "en" || strings.HasPrefix(l, "en-"):
-		return "en"
-	default:
-		if strings.TrimSpace(loc) != "" {
-			return strings.TrimSpace(loc)
-		}
-		return "en"
-	}
-}
-
 func localizedTimelineTitle(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "时间线"
 	case "ja":
@@ -160,7 +117,7 @@ func localizedTimelineTitle(locale string) string {
 }
 
 func localizedNoSessionMsg(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "没有活动的会话"
 	case "ja":
@@ -171,7 +128,7 @@ func localizedNoSessionMsg(locale string) string {
 }
 
 func localizedNoPaneMsg(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "没有可用于时间线的窗格"
 	case "ja":
@@ -186,7 +143,7 @@ func newPlugin() *hylaplugin.Plugin {
 	locale := "en"
 
 	setLocale := func(loc string) string {
-		norm := normalizeLocale(loc)
+		norm := pluginkit.NormalizeLocale(loc)
 		mu.Lock()
 		locale = norm
 		mu.Unlock()
@@ -207,7 +164,7 @@ func newPlugin() *hylaplugin.Plugin {
 
 	return &hylaplugin.Plugin{
 		Name:          "Timeline",
-		Version:       "1.0.0",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.webview"},
 		Subscriptions: []string{"pane.status", "session.state", "locale.changed"},
 
@@ -227,7 +184,7 @@ func newPlugin() *hylaplugin.Plugin {
 			if err != nil {
 				return hylaplugin.ActionInvokeResult{}, err
 			}
-			sess := findSession(st, p.SessionID, p.PaneID)
+			sess := pluginkit.FindSession(st, p.SessionID, p.PaneID)
 			if sess == nil {
 				return hylaplugin.ActionInvokeResult{OK: false, Message: localizedNoSessionMsg(loc)}, nil
 			}
@@ -285,14 +242,16 @@ func newPlugin() *hylaplugin.Plugin {
 			loc := resolveLocale(p.Locale)
 			var req snapshotRequest
 			if len(p.Params) > 0 {
-				_ = json.Unmarshal(p.Params, &req)
+				if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+					return hylaplugin.WebViewRPCResult{}, derr
+				}
 			}
 
 			st, err := host.GetState(ctx)
 			if err != nil {
 				return hylaplugin.WebViewRPCResult{}, err
 			}
-			sess := findSession(st, p.SessionID, p.PaneID)
+			sess := pluginkit.FindSession(st, p.SessionID, p.PaneID)
 
 			preferred := strings.TrimSpace(req.TargetPane)
 			if preferred == "" && sess != nil && p.PaneID != "" {

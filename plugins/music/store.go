@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"os"
 	"path/filepath"
 	"slices"
@@ -123,11 +124,7 @@ func (s *Store) saveLocked() error {
 		return err
 	}
 	b = append(b, '\n')
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return pluginkit.WriteFileAtomic(s.path, b, 0o644)
 }
 
 func newID(prefix string) string {

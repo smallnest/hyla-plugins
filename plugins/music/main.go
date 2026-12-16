@@ -1,10 +1,12 @@
 package main
 
+
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"log"
 	"os"
 	"path/filepath"
@@ -16,10 +18,14 @@ import (
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
 
+// pluginVersion must equal the version in hyla-plugin.toml. The build script
+// overrides it with -ldflags -X main.pluginVersion=<manifest version>.
+var pluginVersion = "1.0.3"
+
 const (
-	pluginID     = "hyla.music"
-	paneSlotID   = "music"
-	miniSlotID   = "miniplayer"
+	pluginID   = "hyla.music"
+	paneSlotID = "music"
+	miniSlotID = "miniplayer"
 )
 
 type musicService struct {
@@ -32,6 +38,7 @@ type musicService struct {
 	autoPauseOnAgent bool
 	autoFetchLyrics  bool
 	scanning         bool
+	rescanQueued     bool
 	lastSessionID    string
 	bgCtx            context.Context
 	bgCancel         context.CancelFunc
@@ -41,6 +48,8 @@ type musicService struct {
 	lyricsMissed     map[string]bool
 	lyricsSearchRef  map[string]int
 	lyricsAutoCancel context.CancelFunc
+	scanWG           sync.WaitGroup
+	scanMu           sync.Mutex
 }
 
 func newMusicService() *musicService {
@@ -66,6 +75,7 @@ func (s *musicService) shutdown() {
 		cancelAuto()
 	}
 	s.bgCancel()
+	s.scanWG.Wait()
 	s.mu.Lock()
 	eng := s.engine
 	cs := s.covers
@@ -168,34 +178,22 @@ func (s *musicService) ensureReady() (*Store, *CoverServer, *AudioEngine, error)
 
 func (s *musicService) setLocale(loc string) {
 	s.mu.Lock()
-	s.locale = normalizeLocale(loc)
+	s.locale = pluginkit.NormalizeLocale(loc)
 	s.mu.Unlock()
 }
 
 func (s *musicService) resolveLocale(explicit string) string {
 	if strings.TrimSpace(explicit) != "" {
-		return normalizeLocale(explicit)
+		return pluginkit.NormalizeLocale(explicit)
 	}
 	s.mu.RLock()
 	loc := s.locale
 	s.mu.RUnlock()
-	return normalizeLocale(loc)
-}
-
-func normalizeLocale(loc string) string {
-	l := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(loc), "_", "-"))
-	switch {
-	case strings.HasPrefix(l, "zh"):
-		return "zh-Hans"
-	case strings.HasPrefix(l, "ja"):
-		return "ja"
-	default:
-		return "en"
-	}
+	return pluginkit.NormalizeLocale(loc)
 }
 
 func localizedMusicTitle(loc string) string {
-	switch normalizeLocale(loc) {
+	switch pluginkit.NormalizeLocale(loc) {
 	case "zh-Hans":
 		return "音乐"
 	case "ja":
@@ -244,7 +242,7 @@ func (s *musicService) applySettingsLocked(raw map[string]any) {
 			}
 		}
 		if changed {
-			go s.rescanLibrary()
+			s.startRescan()
 		}
 	}
 }
@@ -473,24 +471,58 @@ func (s *musicService) applyFetchedLyricsToEngine(st *Store, cs *CoverServer, en
 	}
 }
 
-func (s *musicService) rescanLibrary() {
-	st, cs, eng, err := s.ensureReady()
-	if err != nil {
-		return
-	}
+// startRescan runs a library scan in the background. Scans are serialized:
+// a request that arrives while one runs sets a flag so the running scan
+// repeats with the newest folder list. The earlier "drop if scanning" guard
+// lost that second scan and left the library stale.
+func (s *musicService) startRescan() {
 	s.mu.Lock()
 	if s.scanning {
+		s.rescanQueued = true
 		s.mu.Unlock()
 		return
 	}
 	s.scanning = true
-	h := s.host
+	s.scanWG.Add(1)
 	s.mu.Unlock()
+	go func() {
+		defer s.scanWG.Done()
+		for {
+			s.scanMu.Lock()
+			s.scanLibraryOnce()
+			s.scanMu.Unlock()
+			s.mu.Lock()
+			if s.rescanQueued && s.bgCtx.Err() == nil {
+				s.rescanQueued = false
+				s.mu.Unlock()
+				continue
+			}
+			s.scanning = false
+			s.mu.Unlock()
+			return
+		}
+	}()
+}
+
+// scanLibrarySync runs one scan on the calling goroutine. The add-folder and
+// rescan RPCs return the new library in their result, so the scan must finish
+// before the result is built. Concurrent scans wait for the running one.
+func (s *musicService) scanLibrarySync() {
+	s.scanMu.Lock()
+	defer s.scanMu.Unlock()
+	s.scanLibraryOnce()
+}
+
+func (s *musicService) scanLibraryOnce() {
+	st, cs, eng, err := s.ensureReady()
+	if err != nil {
+		return
+	}
+	s.mu.RLock()
+	h := s.host
+	s.mu.RUnlock()
 
 	defer func() {
-		s.mu.Lock()
-		s.scanning = false
-		s.mu.Unlock()
 		if h != nil {
 			ctx, cancel := context.WithTimeout(s.bgCtx, 2*time.Second)
 			defer cancel()
@@ -499,6 +531,9 @@ func (s *musicService) rescanLibrary() {
 	}()
 
 	tracks := ScanFolders(s.bgCtx, st.Folders(), st.CoversDir())
+	if s.bgCtx.Err() != nil {
+		return
+	}
 	if err := st.ReplaceLocalTracks(tracks); err != nil {
 		log.Printf("music rescan save error: %v", err)
 		return
@@ -539,7 +574,7 @@ func (s *musicService) openMusicPane(ctx context.Context, host *hylaplugin.Host,
 	if err != nil {
 		return err
 	}
-	sess := findSession(st, sessionID, paneID)
+	sess := pluginkit.FindSession(st, sessionID, paneID)
 	var sessID, splitID string
 	if sess != nil {
 		sessID = sess.ID
@@ -570,37 +605,6 @@ func (s *musicService) rememberSession(id string) {
 	s.mu.Lock()
 	s.lastSessionID = id
 	s.mu.Unlock()
-}
-
-func findSession(st *hylaplugin.HostGetStateResult, sessionID, paneID string) *hylaplugin.Session {
-	if st == nil || len(st.State.Sessions) == 0 {
-		return nil
-	}
-	sessions := st.State.Sessions
-	if sessionID != "" {
-		for i := range sessions {
-			if sessions[i].ID == sessionID {
-				return &sessions[i]
-			}
-		}
-	}
-	if paneID != "" {
-		for i := range sessions {
-			for j := range sessions[i].Panes {
-				if sessions[i].Panes[j].ID == paneID {
-					return &sessions[i]
-				}
-			}
-		}
-	}
-	if st.ActiveSession != "" {
-		for i := range sessions {
-			if sessions[i].ID == st.ActiveSession {
-				return &sessions[i]
-			}
-		}
-	}
-	return &sessions[0]
 }
 
 func (s *musicService) handleAction(ctx context.Context, host *hylaplugin.Host, p hylaplugin.ActionInvokeParams) (hylaplugin.ActionInvokeResult, error) {
@@ -718,7 +722,7 @@ func (s *musicService) handleUIRender(_ context.Context, _ *hylaplugin.Host, p h
 }
 
 func miniTooltips(loc string) (openTip, prevTip, playTip, nextTip, stopTip string) {
-	switch normalizeLocale(loc) {
+	switch pluginkit.NormalizeLocale(loc) {
 	case "zh-Hans":
 		return "打开音乐窗格", "上一首", "播放 / 暂停", "下一首", "停止并收起"
 	case "ja":
@@ -804,25 +808,29 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			Path string `json:"path"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if _, err := st.AddFolder(req.Path); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
-		s.rescanLibrary()
+		s.scanLibrarySync()
 		data = s.libraryPayload(st, cs)
 
 	case "library.removeFolder":
 		var req struct {
 			Path string `json:"path"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if _, err := st.RemoveFolder(req.Path); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
 		data = s.libraryPayload(st, cs)
 
 	case "library.rescan":
-		s.rescanLibrary()
+		s.scanLibrarySync()
 		data = s.libraryPayload(st, cs)
 
 	case "library.addUrl":
@@ -833,7 +841,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			Album  string `json:"album"`
 			Lyrics string `json:"lyrics"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if strings.TrimSpace(req.URL) == "" {
 			return hylaplugin.WebViewRPCResult{}, fmt.Errorf("url is required")
 		}
@@ -852,7 +862,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			Content      string `json:"content"`
 			PlaylistName string `json:"playlistName"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		raw := req.Content
 		baseDir := ""
 		plName := strings.TrimSpace(req.PlaylistName)
@@ -911,7 +923,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			TrackID string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if err := st.RemoveTrack(req.TrackID); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -923,7 +937,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			TrackID  string   `json:"trackId"`
 			QueueIDs []string `json:"queueIds"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		_, allTracks, _, _, _, _, _ := st.Snapshot(coverFn)
 		var q []Track
 		if len(req.QueueIDs) > 0 {
@@ -954,7 +970,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			AlbumID      string `json:"albumId"`
 			StartTrackID string `json:"startTrackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		_, allTracks, _, _, _, _, _ := st.Snapshot(coverFn)
 		albums := BuildAlbums(allTracks)
 		byID := make(map[string]Track, len(allTracks))
@@ -982,7 +1000,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			PlaylistID   string `json:"playlistId"`
 			StartTrackID string `json:"startTrackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		_, allTracks, playlists, _, _, _, _ := st.Snapshot(coverFn)
 		var q []Track
 		if req.PlaylistID == "__favorites__" {
@@ -1028,7 +1048,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			PositionMS int64 `json:"positionMs"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		eng.SeekMS(req.PositionMS)
 		data = eng.State()
 
@@ -1036,7 +1058,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			Volume float64 `json:"volume"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		eng.SetVolume(req.Volume)
 		data = eng.State()
 
@@ -1060,7 +1084,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			TrackID string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if tr, ok := st.TrackByID(req.TrackID, coverFn); ok {
 			eng.AddToQueue(tr)
 		}
@@ -1070,7 +1096,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			TrackID string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		eng.RemoveFromQueue(req.TrackID)
 		data = eng.State()
 
@@ -1083,7 +1111,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			Name     string   `json:"name"`
 			TrackIDs []string `json:"trackIds"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if _, err := st.CreatePlaylist(req.Name, req.TrackIDs); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1094,7 +1124,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			ID   string `json:"id"`
 			Name string `json:"name"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if err := st.RenamePlaylist(req.ID, req.Name); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1104,7 +1136,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			ID string `json:"id"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if err := st.DeletePlaylist(req.ID); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1115,7 +1149,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			PlaylistID string `json:"playlistId"`
 			TrackID    string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if err := st.AddTrackToPlaylist(req.PlaylistID, req.TrackID); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1126,7 +1162,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			PlaylistID string `json:"playlistId"`
 			TrackID    string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if err := st.RemoveTrackFromPlaylist(req.PlaylistID, req.TrackID); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1136,7 +1174,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			TrackID string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if _, err := st.ToggleFavorite(req.TrackID); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1153,7 +1193,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 			TrackID string `json:"trackId"`
 			Lyrics  string `json:"lyrics"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		if err := st.SaveLyrics(req.TrackID, req.Lyrics); err != nil {
 			return hylaplugin.WebViewRPCResult{}, err
 		}
@@ -1176,7 +1218,9 @@ func (s *musicService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, 
 		var req struct {
 			TrackID string `json:"trackId"`
 		}
-		_ = json.Unmarshal(p.Params, &req)
+		if derr := pluginkit.DecodeParams(p.Params, &req); derr != nil {
+			return hylaplugin.WebViewRPCResult{}, derr
+		}
 		tr, ok := st.TrackByID(req.TrackID, coverFn)
 		if !ok {
 			if cur := eng.State().Track; cur != nil && (req.TrackID == "" || cur.ID == req.TrackID) {
@@ -1267,7 +1311,7 @@ func newPlugin() *hylaplugin.Plugin {
 	svc := newMusicService()
 	return &hylaplugin.Plugin{
 		Name:          pluginID,
-		Version:       "1.0.0",
+		Version:       pluginVersion,
 		Capabilities:  []string{"ui.webview", "ui.slot", "actions"},
 		Subscriptions: []string{"settings.changed", "locale.changed", "session.status"},
 		OnInitialize: func(ctx context.Context, host *hylaplugin.Host, p hylaplugin.InitializeParams) error {

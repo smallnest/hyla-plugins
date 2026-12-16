@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"net/http"
 	"net/url"
@@ -84,14 +85,14 @@ type CatalogClient struct {
 func NewCatalogClient() *CatalogClient {
 	return &CatalogClient{
 		baseURL: defaultAPIBase,
-		http:    &http.Client{},
+		http:    &http.Client{Timeout: 20 * time.Second},
 		now:     time.Now,
 		cache:   make(map[string]cachedHome),
 	}
 }
 
 func mapBeeLocale(locale string) string {
-	switch normalizeLocale(locale) {
+	switch pluginkit.NormalizeLocale(locale) {
 	case "zh-Hans":
 		return "zh-CN"
 	case "ja":

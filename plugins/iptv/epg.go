@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"io"
 	"log"
 	"net/http"
@@ -614,12 +615,12 @@ func (s *epgService) fetchOne(rawURL string, channelFn func() []Channel) {
 
 	resp, err := s.netc.doSmart(ctx, http.MethodGet, rawURL, requestHeaders{Accept: "application/xml,text/xml,*/*"}, s.cfgFn(), false, false)
 	if err != nil {
-		log.Printf("iptv epg %s: %v", rawURL, err)
+		log.Printf("iptv epg %s: %v", pluginkit.RedactURL(rawURL), err)
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		log.Printf("iptv epg %s: HTTP %s", rawURL, resp.Status)
+		log.Printf("iptv epg %s: HTTP %s", pluginkit.RedactURL(rawURL), resp.Status)
 		return
 	}
 	// The playlist may name a gzip file. Go unzips only when the server
@@ -633,7 +634,7 @@ func (s *epgService) fetchOne(rawURL string, channelFn func() []Channel) {
 	}
 	raw, err := readXMLTV(body, time.Now(), nil)
 	if err != nil {
-		log.Printf("iptv epg %s: %v", rawURL, err)
+		log.Printf("iptv epg %s: %v", pluginkit.RedactURL(rawURL), err)
 		return
 	}
 	guide, matcher := raw.match(channelFn(), nil)
@@ -646,7 +647,7 @@ func (s *epgService) fetchOne(rawURL string, channelFn func() []Channel) {
 	s.updatedAt = guide.FetchedAt
 	data, _ := json.Marshal(epgCacheFile{URLs: s.urls, UpdatedAt: s.updatedAt, Guide: *guide})
 	s.mu.Unlock()
-	if err := os.WriteFile(s.store.epgPath(), data, 0o644); err != nil {
+	if err := pluginkit.WriteFileAtomic(s.store.epgPath(), data, 0o644); err != nil {
 		log.Printf("iptv epg cache: %v", err)
 	}
 }
@@ -670,7 +671,9 @@ func (s *epgService) rematch(channels []Channel) {
 	s.matcher = matcher
 	data, _ := json.Marshal(epgCacheFile{URLs: s.urls, UpdatedAt: s.updatedAt, Guide: *guide})
 	s.mu.Unlock()
-	_ = os.WriteFile(s.store.epgPath(), data, 0o644)
+	if err := pluginkit.WriteFileAtomic(s.store.epgPath(), data, 0o644); err != nil {
+		log.Printf("iptv epg cache: %v", err)
+	}
 }
 
 // setOnReady sets the function that runs when a fetch ends. One call at a

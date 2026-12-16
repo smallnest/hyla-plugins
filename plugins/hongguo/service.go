@@ -127,6 +127,7 @@ type Service struct {
 	dramaMeta    map[string]Drama
 	searchCovers map[string]string
 	mediaJobs    map[string]*mediaJob
+	bg           sync.WaitGroup
 
 	storeLoaded bool
 	history     []HistoryEntry
@@ -740,7 +741,11 @@ func (s *Service) ResolvePlay(ctx context.Context, episodeID, preferredDef strin
 	if err := s.runDecryptJob(ctx, outPath, key.Hex, chosen.URL, chosen.BackupURL); err != nil {
 		return PlayMedia{}, err
 	}
-	go PruneMedia(mediaDir, mediaKeepFiles)
+	s.bg.Add(1)
+	go func() {
+		defer s.bg.Done()
+		PruneMedia(mediaDir, mediaKeepFiles)
+	}()
 
 	res.LocalPath = outPath
 	return res, nil
@@ -813,6 +818,15 @@ func (s *Service) resolvePlaybackWithReset(ctx context.Context, api API, episode
 	return pb, err
 }
 
+// Close waits for background maintenance started by ResolvePlay.
+func (s *Service) Close() {
+	s.bg.Wait()
+}
+
+// runDecryptJob starts a decryption once per output path. The job outlives
+// the request that started it: a second caller that waits on the same job
+// must not have its download cancelled when the first caller leaves. The
+// job does stop when the service closes.
 func (s *Service) runDecryptJob(ctx context.Context, outPath, keyHex, srcURL, backupURL string) error {
 	s.mu.Lock()
 	job, running := s.mediaJobs[outPath]
@@ -820,7 +834,9 @@ func (s *Service) runDecryptJob(ctx context.Context, outPath, keyHex, srcURL, ba
 		job = &mediaJob{done: make(chan struct{})}
 		s.mediaJobs[outPath] = job
 		decryptFn := s.Decrypt
+		s.bg.Add(1)
 		go func() {
+			defer s.bg.Done()
 			var err error
 			if decryptFn != nil {
 				err = decryptFn(context.Background(), keyHex, srcURL, backupURL, outPath)

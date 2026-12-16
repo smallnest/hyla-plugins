@@ -189,3 +189,36 @@ func TestVerifyRepoMarket(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The Version field in each plugin binary is the version that the host
+// reports. It must equal the manifest so that the host and the market never
+// disagree about what is installed.
+func TestPluginVersionsMatchManifests(t *testing.T) {
+	root := filepath.Join("..", "..")
+	pluginsDir := filepath.Join(root, "plugins")
+	entries, err := os.ReadDir(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ent := range entries {
+		if !ent.IsDir() {
+			continue
+		}
+		dir := filepath.Join(pluginsDir, ent.Name())
+		man, err := loadManifest(dir)
+		if err != nil {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "main.go"))
+		if err != nil {
+			t.Fatalf("%s: %v", ent.Name(), err)
+		}
+		want := `var pluginVersion = "` + man.Version + `"`
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s: main.go pluginVersion does not match manifest version %q", ent.Name(), man.Version)
+		}
+	}
+}

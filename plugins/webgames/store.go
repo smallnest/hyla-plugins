@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,11 +157,7 @@ func (s *Store) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path() + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path())
+	return pluginkit.WriteFileAtomic(s.path(), data, 0o600)
 }
 
 // ToggleFavorite adds or removes a game in Favorites.

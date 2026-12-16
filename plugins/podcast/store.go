@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"os"
 	"path/filepath"
 	"slices"
@@ -208,10 +209,10 @@ func NewStore(dataDir string) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) statePath() string     { return filepath.Join(s.baseDir, "state.json") }
-func (s *Store) cacheDir() string      { return filepath.Join(s.baseDir, "cache") }
-func (s *Store) downloadsDir() string  { return filepath.Join(s.baseDir, "downloads") }
-func (s *Store) coversDir() string     { return filepath.Join(s.baseDir, "covers") }
+func (s *Store) statePath() string    { return filepath.Join(s.baseDir, "state.json") }
+func (s *Store) cacheDir() string     { return filepath.Join(s.baseDir, "cache") }
+func (s *Store) downloadsDir() string { return filepath.Join(s.baseDir, "downloads") }
+func (s *Store) coversDir() string    { return filepath.Join(s.baseDir, "covers") }
 
 func (s *Store) cachePath(episodeID string) string {
 	safe := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(episodeID)
@@ -254,33 +255,7 @@ func writeAtomicJSON(dst string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = tmp.Close()
-			_ = os.Remove(tmpPath)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpPath, dst); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
+	return pluginkit.WriteJSONAtomic(dst, v, 0o600)
 }
 
 func (s *Store) saveLocked() error {

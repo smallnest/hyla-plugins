@@ -412,7 +412,8 @@ func buildAndPackTarget(pt pluginTarget, plat *targetPlatform, outDir string) er
 				return err
 			}
 			fmt.Printf("Building %s (%s v%s) for %s/%s\n", pt.Name, pt.Manifest.ID, pt.Manifest.Version, plat.OS, plat.Arch)
-			cmd := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w", "-o", outBin, bin.GoPkg)
+			ldflags := "-s -w -X main.pluginVersion=" + pt.Manifest.Version
+			cmd := exec.Command("go", "build", "-trimpath", "-ldflags", ldflags, "-o", outBin, bin.GoPkg)
 			cmd.Dir = pt.Dir
 			cmd.Env = append(os.Environ(),
 				"CGO_ENABLED=0",
