@@ -2,7 +2,16 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
 
+	"github.com/smallnest/hyla-plugins/internal/pluginkit"
 	"github.com/smallnest/hyla/sdk/go/hylaplugin"
 )
 
