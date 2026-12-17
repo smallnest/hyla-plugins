@@ -1,7 +1,7 @@
 api_version = 1
 id = "hyla.hongguo"
 name = "Hongguo Drama"
-version = "1.0.0"
+version = "1.0.1"
 description = "Short drama pane with catalog discovery, search, watch history, local ffmpeg decryption, Picture-in-Picture, and coding-agent auto-pause."
 author = "Hyla"
 homepage = "https://github.com/smallnest/hyla-plugins/tree/master/plugins/hongguo"

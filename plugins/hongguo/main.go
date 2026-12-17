@@ -19,7 +19,7 @@ import (
 
 // pluginVersion must equal the version in hyla-plugin.toml. The build script
 // overrides it with -ldflags -X main.pluginVersion=<manifest version>.
-var pluginVersion = "1.0.0"
+var pluginVersion = "1.0.1"
 
 const (
 	pluginID = "hyla.hongguo"

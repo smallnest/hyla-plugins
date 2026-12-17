@@ -11,7 +11,7 @@ Official first-party plugins and marketplace catalog (`plugin_market.json`) for 
 | `hyla.iptv` | [`plugins/iptv`](plugins/iptv) | Go (`app`) + WebView | `1.2.2` | Live IPTV player with XMLTV EPG and HLS proxy (`iptv.md` presets) |
 | `hyla.pomodoro` | [`plugins/pomodoro`](plugins/pomodoro) | Go (`app`) + WebView | `1.0.1` | Pomodoro focus timer and 7-day focus analytics |
 | `hyla.webgames` | [`plugins/webgames`](plugins/webgames) | Go (`app`) + WebView | `2.0.0` | Bee.games HTML5 mini-games pane |
-| `hyla.hongguo` | [`plugins/hongguo`](plugins/hongguo) | Go (`app`) + WebView | `1.0.0` | Short drama pane with local ffmpeg playback |
+| `hyla.hongguo` | [`plugins/hongguo`](plugins/hongguo) | Go (`app`) + WebView | `1.0.1` | Short drama pane with local ffmpeg playback |
 | `hyla.camera` | [`plugins/camera`](plugins/camera) | Declarative WebView | `1.0.2` | Camera live preview, mic, and local recording |
 | `hyla.music` | [`plugins/music`](plugins/music) | Go (`app`) + WebView | `1.0.3` | Native music player with synced LRC lyrics and sidebar mini-player |
 | `hyla.magpie` | [`plugins/magpie`](plugins/magpie) | Go (`daemon`) | `1.0.0` | Magpie coding-agent gateway usage card |
