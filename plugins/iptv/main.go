@@ -1,6 +1,5 @@
 package main
 
-
 import (
 	"context"
 	"encoding/json"
@@ -48,6 +47,7 @@ type iptvService struct {
 	jobSeq       int
 	bgCtx        context.Context
 	bgCancel     context.CancelFunc
+	bgWG         sync.WaitGroup
 }
 
 func newIPTVService() *iptvService {
@@ -65,6 +65,7 @@ func newIPTVService() *iptvService {
 
 func (s *iptvService) shutdown() {
 	s.bgCancel()
+	s.bgWG.Wait()
 	s.mu.Lock()
 	ms, es := s.media, s.epg
 	s.media, s.epg = nil, nil
@@ -129,7 +130,9 @@ func (s *iptvService) initRuntime(ctx context.Context, host *hylaplugin.Host, da
 	}
 
 	presets.start()
+	s.bgWG.Add(1)
 	go func() {
+		defer s.bgWG.Done()
 		rctx, cancel := context.WithTimeout(s.bgCtx, 5*time.Second)
 		defer cancel()
 		s.reloadSettings(rctx)
@@ -315,7 +318,9 @@ func (s *iptvService) rpcBootstrap(ctx context.Context, st *Store, ms *MediaServ
 	// the work that follows: a fetch can end while it runs.
 	if es := s.epgFor(); es != nil {
 		es.setOnReady(func() {
+			s.bgWG.Add(1)
 			go func() {
+				defer s.bgWG.Done()
 				progs, _ := es.programGuide()
 				s.emitEvent("iptv.epg", map[string]any{"programs": progs, "epg": es.status()})
 			}()
@@ -471,7 +476,11 @@ func (s *iptvService) handleWebRPC(ctx context.Context, host *hylaplugin.Host, p
 
 	case "iptv.refreshSources":
 		job := s.startJob("refresh", "Refreshing sources…")
-		go s.runRefreshJob(job, st)
+		s.bgWG.Add(1)
+		go func() {
+			defer s.bgWG.Done()
+			s.runRefreshJob(job, st)
+		}()
 		data = map[string]any{"job": job}
 
 	case "iptv.toggleFavorite":

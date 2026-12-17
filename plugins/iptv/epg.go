@@ -407,6 +407,7 @@ type epgService struct {
 	rev    string
 	cancel context.CancelFunc
 	bgCtx  context.Context
+	wg     sync.WaitGroup
 }
 
 func newEPGService(ctx context.Context, store *Store, netc *netClients, cfgFn func() NetConfig) *epgService {
@@ -434,6 +435,7 @@ func (s *epgService) Close() {
 	if s.cancel != nil {
 		s.cancel()
 	}
+	s.wg.Wait()
 }
 
 type epgRawProgram struct {
@@ -576,7 +578,11 @@ func (s *epgService) start(channelFn func() []Channel, urls []string) {
 	}
 	s.mu.Unlock()
 	for _, u := range todo {
-		go s.fetchOne(u, channelFn)
+		s.wg.Add(1)
+		go func(u string) {
+			defer s.wg.Done()
+			s.fetchOne(u, channelFn)
+		}(u)
 	}
 }
 
@@ -596,7 +602,11 @@ func (s *epgService) refresh(channelFn func() []Channel, urls []string) {
 	}
 	s.mu.Unlock()
 	for _, u := range todo {
-		go s.fetchOne(u, channelFn)
+		s.wg.Add(1)
+		go func(u string) {
+			defer s.wg.Done()
+			s.fetchOne(u, channelFn)
+		}(u)
 	}
 }
 
